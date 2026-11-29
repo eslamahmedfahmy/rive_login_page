@@ -1,5 +1,6 @@
+// ignore_for_file: deprecated_member_use
 import 'dart:async';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:rive/rive.dart';
 
 class LoginPage extends StatefulWidget {
@@ -14,17 +15,65 @@ class _LoginPageState extends State<LoginPage> {
   final TextEditingController _passwordController = TextEditingController();
   bool _showPassword = false;
 
-  StateMachineController? _controller;
-  SMIInput<bool>? _isChecking;
-  SMIInput<bool>? _isHandsUp;
-  SMIInput<bool>? _trigSuccess;
-  SMIInput<bool>? _trigFail;
+  Timer? _navigationTimer;
+
+  File? _riveFile;
+  RiveWidgetController? _controller;
+  BooleanInput? _isChecking;
+  BooleanInput? _isHandsUp;
+  TriggerInput? _trigSuccess;
+  TriggerInput? _trigFail;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAnimation();
+  }
+
+  /// Loads the bear animation. If it can't be loaded the form still works,
+  /// it just has no animation above it.
+  Future<void> _loadAnimation() async {
+    try {
+      final file = await File.asset(
+        'assets/login.riv',
+        riveFactory: Factory.rive,
+      );
+      if (file == null) return;
+      if (!mounted) {
+        file.dispose();
+        return;
+      }
+      final controller = RiveWidgetController(
+        file,
+        stateMachineSelector: StateMachineSelector.byName('Login Machine'),
+      );
+      final machine = controller.stateMachine;
+      // login.riv is driven by state machine inputs (it has no view model),
+      // so the deprecated input API is the only way to control it.
+      setState(() {
+        _riveFile = file;
+        _controller = controller;
+        _isChecking = machine.boolean('isChecking');
+        _isHandsUp = machine.boolean('isHandsUp');
+        _trigSuccess = machine.trigger('trigSuccess');
+        _trigFail = machine.trigger('trigFail');
+      });
+    } catch (error) {
+      debugPrint('Could not load the login animation: $error');
+    }
+  }
 
   @override
   void dispose() {
-    _controller?.dispose();
+    _navigationTimer?.cancel();
     _emailController.dispose();
     _passwordController.dispose();
+    _isChecking?.dispose();
+    _isHandsUp?.dispose();
+    _trigSuccess?.dispose();
+    _trigFail?.dispose();
+    _controller?.dispose();
+    _riveFile?.dispose();
     super.dispose();
   }
 
@@ -45,34 +94,20 @@ class _LoginPageState extends State<LoginPage> {
                 SizedBox(
                   height: 300,
                   width: size.width,
-                  child: RiveAnimation.asset(
-                    'assets/login.riv',
-                    stateMachines: const ["Login Machine"],
-                    onInit: (artboard) {
-                      _controller = StateMachineController.fromArtboard(
-                          artboard, "Login Machine");
-                      if (_controller == null) return;
-                      artboard.addController(_controller!);
-                      _isChecking = _controller!.findInput("isChecking")!;
-                      _isHandsUp = _controller!.findInput("isHandsUp")!;
-                      _trigSuccess = _controller!.findInput("trigSuccess")!;
-                      _trigFail = _controller!.findInput("trigFail")!;
-                    },
-                  ),
+                  child: _controller == null
+                      ? null
+                      : RiveWidget(controller: _controller!),
                 ),
                 const SizedBox(height: 10),
                 TextField(
                   controller: _emailController,
                   onChanged: (value) {
-                    if (_isHandsUp != null) {
-                      _isHandsUp!.change(false);
-                    }
-                    if (_isChecking == null) return;
-                    _isChecking!.change(true);
+                    _isHandsUp?.value = false;
+                    _isChecking?.value = true;
                   },
                   onEditingComplete: () {
                     setState(() {
-                      _isChecking!.change(false);
+                      _isChecking?.value = false;
                     });
                   },
                   decoration: InputDecoration(
@@ -86,17 +121,14 @@ class _LoginPageState extends State<LoginPage> {
                 const SizedBox(height: 10),
                 TextField(
                   controller: _passwordController,
-                  obscureText: _showPassword,
+                  obscureText: !_showPassword,
                   onChanged: (value) {
-                    if (_isChecking != null) {
-                      _isChecking!.change(false);
-                    }
-                    if (_isHandsUp == null) return;
-                    _isHandsUp!.change(true);
+                    _isChecking?.value = false;
+                    _isHandsUp?.value = true;
                   },
                   onEditingComplete: () {
                     setState(() {
-                      _isHandsUp!.change(false);
+                      _isHandsUp?.value = false;
                     });
                   },
                   decoration: InputDecoration(
@@ -106,11 +138,7 @@ class _LoginPageState extends State<LoginPage> {
                       onPressed: () {
                         setState(() {
                           _showPassword = !_showPassword;
-                          if (_showPassword) {
-                            _isHandsUp!.change(false);
-                          } else {
-                            _isHandsUp!.change(true);
-                          }
+                          _isHandsUp?.value = !_showPassword;
                         });
                       },
                       icon: Icon(_showPassword
@@ -139,17 +167,19 @@ class _LoginPageState extends State<LoginPage> {
                     if (_emailController.text.isNotEmpty &&
                         _passwordController.text.isNotEmpty) {
                       setState(() {
-                        _isChecking?.change(false);
-                        _trigSuccess?.change(true);
+                        _isChecking?.value = false;
+                        _trigSuccess?.fire();
                       });
                       // Simulate a delay before navigating to the home page
-                      Timer(const Duration(seconds: 3), () {
+                      _navigationTimer?.cancel();
+                      _navigationTimer = Timer(const Duration(seconds: 3), () {
+                        if (!mounted) return;
                         Navigator.pushNamed(context, "/HomePage");
                       });
                     } else {
                       setState(() {
-                        _isChecking?.change(false);
-                        _trigFail?.change(true);
+                        _isChecking?.value = false;
+                        _trigFail?.fire();
                       });
                     }
                   },
