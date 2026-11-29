@@ -1,10 +1,13 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:rive/rive.dart' show RiveNative;
 import 'home_page.dart';
 import 'login_page.dart';
 import 'register_page.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await RiveNative.init();
   runApp(const MyApp());
 }
 
@@ -37,37 +40,6 @@ class MyApp extends StatelessWidget {
           "/loginPage": (context) => const LoginPage(),
           "/registerPage": (context) => const RegisterPage(),
         },
-      ),
-    );
-  }
-}
-
-class MyHomePage extends StatelessWidget {
-  const MyHomePage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            MaterialButton(
-              color: Colors.orange,
-              onPressed: () {
-                Navigator.pushNamed(context, "/loginPage");
-              },
-              child: const Text("Login"),
-            ),
-            MaterialButton(
-              color: Colors.orange,
-              onPressed: () {
-                Navigator.pushNamed(context, "/registerPage");
-              },
-              child: const Text("Register"),
-            ),
-          ],
-        ),
       ),
     );
   }
