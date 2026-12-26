@@ -1,0 +1,8 @@
+# Flutter's platform folders are generated scaffolding, not hand-written code,
+# so GitHub should count the Dart sources as the repository's language.
+android/** linguist-vendored
+ios/** linguist-vendored
+linux/** linguist-vendored
+macos/** linguist-vendored
+windows/** linguist-vendored
+web/** linguist-vendored
